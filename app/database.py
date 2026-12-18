@@ -1,173 +1,121 @@
-import os
 import sqlite3
+import os
+import json
 from datetime import datetime
 
-# เก็บไฟล์ฐานข้อมูล SQLite ไว้ในโฟลเดอร์ app/
 DB_PATH = os.path.join(os.path.dirname(__file__), "fixtogether.db")
 
-
-def get_db():
-    """เปิดการเชื่อมต่อฐานข้อมูล SQLite และคืนค่าแถวเป็นแบบ dict (sqlite3.Row)"""
+def get_db_connection():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
 
-
 def init_db():
-    """สร้างตาราง users และ reports พร้อมใส่ข้อมูลตัวอย่างหากยังไม่มีข้อมูล"""
-    conn = get_db()
-    cur = conn.cursor()
-
-    # ตารางที่ 1: ผู้ใช้งาน (ประชาชน, เจ้าหน้าที่, ช่าง)
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE NOT NULL,
-            password TEXT NOT NULL,
-            full_name TEXT NOT NULL,
-            role TEXT NOT NULL  -- 'citizen', 'authority', 'technician'
-        )
+    conn = get_db_connection()
+    cursor = conn.cursor()
+    
+    # 1. D1 ข้อมูลส่วนตัว / ผู้ใช้งาน (Users)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS users (
+        user_id TEXT PRIMARY KEY,
+        citizen_id TEXT UNIQUE,
+        username TEXT UNIQUE NOT NULL,
+        password TEXT NOT NULL,
+        full_name TEXT NOT NULL,
+        phone TEXT,
+        role TEXT NOT NULL, -- 'citizen', 'authority', 'technician'
+        department TEXT,
+        team_name TEXT,
+        created_at TEXT NOT NULL
+    );
     """)
 
-    # ตารางที่ 2: รายการแจ้งซ่อมถนน
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS reports (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            location TEXT NOT NULL,
-            description TEXT NOT NULL,
-            damage_type TEXT NOT NULL,
-            severity TEXT NOT NULL,          -- 'ปานกลาง', 'สูง', 'วิกฤต'
-            estimated_budget INTEGER NOT NULL,
-            before_image TEXT NOT NULL,
-            after_image TEXT,
-            status TEXT NOT NULL,            -- 'รอตรวจสอบ', 'กำลังซ่อม', 'รอตรวจรับ', 'เสร็จสิ้น', 'ปฏิเสธ'
-            reporter_id INTEGER NOT NULL,
-            technician_id INTEGER,
-            repair_note TEXT,
-            rating INTEGER,
-            feedback TEXT,
-            created_at TEXT NOT NULL,
-            FOREIGN KEY (reporter_id) REFERENCES users(id),
-            FOREIGN KEY (technician_id) REFERENCES users(id)
-        )
+    # 2. D2 ข้อมูลความเสียหาย / เคสแจ้งซ่อม (Damage Reports)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS damage_reports (
+        case_id TEXT PRIMARY KEY,
+        reporter_id TEXT NOT NULL,
+        reporter_name TEXT NOT NULL,
+        image_url TEXT NOT NULL,
+        description TEXT NOT NULL,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL,
+        location_address TEXT,
+        status TEXT NOT NULL, -- 'รอตรวจสอบ', 'เคสถูกสร้าง', 'ปฏิเสธเคส', 'มอบหมายงานแล้ว', 'กำลังดำเนินการซ่อม', 'รอตรวจรับงาน', 'ปิดงานซ่อมบำรุง', 'ยกเลิกเคส'
+        reject_reason TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY (reporter_id) REFERENCES users (user_id)
+    );
     """)
 
-    # ถ้ายังไม่มีผู้ใช้ในระบบ ให้สร้างข้อมูลตัวอย่าง (Seed Data)
-    user_count = cur.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-    if user_count == 0:
-        seed_demo_data(cur)
+    # 3. D3 ข้อมูลสถิติและการประเมิน AI (AI Reports)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS ai_reports (
+        ai_report_id TEXT PRIMARY KEY,
+        case_id TEXT UNIQUE NOT NULL,
+        model_version TEXT NOT NULL,
+        damage_type TEXT NOT NULL,
+        severity_level TEXT NOT NULL, -- 'ต่ำ', 'ปานกลาง', 'สูง', 'วิกฤต'
+        estimated_budget REAL NOT NULL,
+        estimated_days INTEGER NOT NULL,
+        confidence_score REAL NOT NULL,
+        detection_boxes TEXT, -- JSON array of box coordinates
+        recommendation TEXT,
+        evaluated_at TEXT NOT NULL,
+        FOREIGN KEY (case_id) REFERENCES damage_reports (case_id)
+    );
+    """)
+
+    # 4. D4 ข้อมูลหน่วยงานผู้ดูแลพื้นที่ (Departments)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS departments (
+        dept_id TEXT PRIMARY KEY,
+        dept_name TEXT NOT NULL,
+        area_name TEXT NOT NULL,
+        contact_phone TEXT
+    );
+    """)
+
+    # 5. D5 ข้อมูลการซ่อม / ใบงานซ่อม (Repair Work Orders)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS work_orders (
+        work_order_id TEXT PRIMARY KEY,
+        case_id TEXT UNIQUE NOT NULL,
+        technician_id TEXT NOT NULL,
+        technician_name TEXT NOT NULL,
+        team_name TEXT,
+        approved_budget REAL NOT NULL,
+        status TEXT NOT NULL, -- 'มอบหมายแล้ว', 'กำลังดำเนินการซ่อม', 'ส่งตรวจรับงาน', 'สั่งแก้ไขงาน', 'ปิดงานซ่อมบำรุงแล้ว'
+        issued_at TEXT NOT NULL,
+        started_at TEXT,
+        completed_at TEXT,
+        after_image_url TEXT,
+        repair_notes TEXT,
+        inspection_notes TEXT,
+        FOREIGN KEY (case_id) REFERENCES damage_reports (case_id),
+        FOREIGN KEY (technician_id) REFERENCES users (user_id)
+    );
+    """)
+
+    # 6. D6 ข้อมูลความพึงพอใจ (Feedbacks)
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS feedbacks (
+        feedback_id TEXT PRIMARY KEY,
+        case_id TEXT UNIQUE NOT NULL,
+        user_id TEXT NOT NULL,
+        user_name TEXT NOT NULL,
+        rating INTEGER NOT NULL, -- 1-5
+        comments TEXT,
+        submitted_at TEXT NOT NULL,
+        FOREIGN KEY (case_id) REFERENCES damage_reports (case_id),
+        FOREIGN KEY (user_id) REFERENCES users (user_id)
+    );
+    """)
 
     conn.commit()
     conn.close()
 
-
-def seed_demo_data(cur):
-    """ใส่ข้อมูลตัวอย่างสำหรับทดสอบและพรีเซนต์"""
-    now = datetime.now().strftime("%Y-%m-%d %H:%M")
-
-    # 1. บัญชีตัวอย่าง 4 บัญชี (รหัสผ่านทุกบัญชีคือ 1234)
-    users = [
-        ("somchai", "1234", "นายสมชาย ใจดี", "citizen"),
-        ("admin", "1234", "น.ส.วิภาดา (เจ้าหน้าที่เขต)", "authority"),
-        ("tech1", "1234", "นายเอกชัย (ทีมช่าง 1)", "technician"),
-        ("tech2", "1234", "นายสมพงษ์ (ทีมช่าง 2)", "technician"),
-    ]
-    cur.executemany(
-        "INSERT INTO users (username, password, full_name, role) VALUES (?, ?, ?, ?)",
-        users,
-    )
-
-    # 2. เคสตัวอย่าง 5 เคส ครบทุกสถานะ (id 1 = somchai, 3 = tech1, 4 = tech2)
-    reports = [
-        (
-            "ถ.พหลโยธิน หน้าสวนจตุจักร",
-            "หลุมบ่อลึกกลางเลนซ้าย รถต้องหักหลบ เสี่ยงเกิดอุบัติเหตุ",
-            "หลุมบ่อบนผิวจราจร",
-            "สูง",
-            15000,
-            "/static/sample_images/pothole_1.jpg",
-            "/static/sample_images/pothole_1_repaired.jpg",
-            "เสร็จสิ้น",
-            1,
-            3,
-            "ลงยางมะตอยผสมร้อนและบดอัดเรียบร้อยแล้ว",
-            5,
-            "ซ่อมไวมากครับ ถนนเรียบปลอดภัยแล้ว",
-            now,
-        ),
-        (
-            "ถ.สุขุมวิท ซอย 21 (อโศก)",
-            "ผิวถนนแตกลายงาเป็นบริเวณกว้าง มีเศษหินกระเด็น",
-            "ผิวถนนแตกร้าว",
-            "ปานกลาง",
-            10000,
-            "/static/sample_images/crack_1.jpg",
-            None,
-            "กำลังซ่อม",
-            1,
-            3,
-            None,
-            None,
-            None,
-            now,
-        ),
-        (
-            "ถ.พระราม 4 หน้าสวนลุมพินี",
-            "ถนนทรุดตัวเป็นแอ่งกว้าง ฝนตกน้ำขัง",
-            "ผิวทางทรุดตัว",
-            "สูง",
-            22000,
-            "/static/sample_images/depression_1.jpg",
-            "/static/sample_images/depression_1_repaired.jpg",
-            "รอตรวจรับ",
-            1,
-            4,
-            "ปรับระดับพื้นและลาดยางใหม่เรียบร้อย พร้อมตรวจรับครับ",
-            None,
-            None,
-            now,
-        ),
-        (
-            "ถ.วิภาวดีรังสิต ใกล้แยกลาดพร้าว",
-            "หลุมลึกใต้สะพานลอย กลางคืนมองไม่เห็น อันตรายมาก",
-            "หลุมบ่อขนาดใหญ่ (เร่งด่วน)",
-            "วิกฤต",
-            30000,
-            "/static/sample_images/pothole_1.jpg",
-            None,
-            "รอตรวจสอบ",
-            1,
-            None,
-            None,
-            None,
-            None,
-            now,
-        ),
-        (
-            "ถ.รัชดาภิเษก หน้าโรงเรียนเตรียมอุดมฯ",
-            "หลุมหน้าทางม้าลาย เด็กนักเรียนเดินข้ามลำบาก",
-            "หลุมบ่อบนผิวจราจร",
-            "สูง",
-            15000,
-            "/static/sample_images/pothole_1.jpg",
-            "/static/sample_images/repair_asphalt_hotmix.jpg",
-            "เสร็จสิ้น",
-            1,
-            3,
-            "ซ่อมผิวถนนและตีเส้นทางม้าลายใหม่เรียบร้อย",
-            None,  # ยังไม่รีวิว เพื่อให้ลองกดให้คะแนนได้
-            None,
-            now,
-        ),
-    ]
-
-    cur.executemany(
-        """
-        INSERT INTO reports (
-            location, description, damage_type, severity, estimated_budget,
-            before_image, after_image, status, reporter_id, technician_id,
-            repair_note, rating, feedback, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        reports,
-    )
+if __name__ == "__main__":
+    init_db()
+    print("Database schema initialized successfully.")
