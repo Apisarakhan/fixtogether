@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FixTogether - ระบบแจ้งซ่อมถนน</title>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Prompt', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- ==================== 1. แถบด้านบน (Navbar) ==================== -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white font-bold flex items-center justify-center">FT</div>
+        <div>
+          <h1 class="font-bold text-slate-900 leading-tight">FixTogether</h1>
+          <p class="text-xs text-slate-500">ระบบแจ้งและติดตามการซ่อมถนน</p>
+        </div>
+      </div>
+
+      <!-- แสดงชื่อผู้ใช้และปุ่มออกจากระบบ (เมื่อ Login แล้ว) -->
+      <div id="nav-user" class="hidden flex items-center gap-3">
+        <div class="text-right">
+          <div id="nav-user-name" class="text-sm font-semibold text-slate-800"></div>
+          <div id="nav-user-role" class="text-xs text-slate-500"></div>
+        </div>
+        <button onclick="logout()" class="px-3 py-1.5 text-xs font-medium bg-slate-100 hover:bg-rose-50 hover:text-rose-600 border border-slate-200 rounded-lg">
+          ออกจากระบบ
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 2. หน้าเข้าสู่ระบบ / สมัครสมาชิก ==================== -->
+  <section id="auth-section" class="flex-grow flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-5">
+      <div class="text-center">
+        <h2 class="text-2xl font-bold text-slate-900">ยินดีต้อนรับสู่ FixTogether</h2>
+        <p class="text-xs text-slate-500 mt-1">ระบบแจ้งถนนชำรุดเชื่อมโยง ประชาชน • เจ้าหน้าที่ • ทีมช่าง</p>
+      </div>
+
+      <!-- สลับแท็บ Login / Register -->
+      <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl text-sm font-medium">
+        <button id="tab-login" onclick="switchAuthTab('login')" class="py-2 rounded-lg bg-white text-blue-600 shadow-xs">
+          เข้าสู่ระบบ
+        </button>
+        <button id="tab-register" onclick="switchAuthTab('register')" class="py-2 rounded-lg text-slate-500">
+          สมัครสมาชิก
+        </button>
+      </div>
+
+      <!-- ฟอร์มเข้าสู่ระบบ -->
+      <form id="login-form" onsubmit="handleLogin(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อผู้ใช้ (Username)</label>
+          <input id="login-username" type="text" required placeholder="เช่น somchai, admin, tech1"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">รหัสผ่าน</label>
+          <input id="login-password" type="password" required placeholder="1234"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <button type="submit" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl">
+          เข้าสู่ระบบ
+        </button>
+      </form>
+
+      <!-- ฟอร์มสมัครสมาชิก (ประชาชน) -->
+      <form id="register-form" onsubmit="handleRegister(event)" class="space-y-3 hidden">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อ-นามสกุล</label>
+          <input id="reg-fullname" type="text" required placeholder="เช่น นายมานะ รักดี"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อผู้ใช้ (Username)</label>
+          <input id="reg-username" type="text" required placeholder="mana123"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">รหัสผ่าน</label>
+          <input id="reg-password" type="password" required placeholder="ตั้งรหัสผ่าน"
+            class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl">
+          สมัครสมาชิกใหม่
+        </button>
+      </form>
+
+      <!-- ปุ่มกดเข้าใช้งานเร็วสำหรับทดสอบ/สัมภาษณ์ -->
+      <div class="pt-4 border-t border-slate-200">
+        <p class="text-xs text-slate-500 text-center mb-2">กดเข้าสู่ระบบทดสอบทันที (Demo Quick Login)</p>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="quickLogin('somchai')" class="py-2 px-2 text-xs font-medium bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg border border-blue-200">
+            ประชาชน
+          </button>
+          <button onclick="quickLogin('admin')" class="py-2 px-2 text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg border border-slate-300">
+            เจ้าหน้าที่
+          </button>
+          <button onclick="quickLogin('tech1')" class="py-2 px-2 text-xs font-medium bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg border border-amber-200">
+            ทีมช่าง
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. พื้นที่ทำงานหลักหลัง Login ==================== -->
+  <main id="app-section" class="hidden max-w-6xl w-full mx-auto px-4 py-6 flex-grow space-y-6">
+
+    <!-- ==================== VIEW 1: ประชาชน (Citizen) ==================== -->
+    <div id="view-citizen" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- ซ้าย: ฟอร์มแจ้งถนนชำรุด -->
+      <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs h-fit">
+        <h2 class="text-base font-bold text-slate-900">แจ้งเหตุถนนชำรุด</h2>
+        <p class="text-xs text-slate-500 mb-4">กรอกข้อมูลและแนบรูปภาพ ระบบจะช่วยประเมินความเสียหายเบื้องต้นให้อัตโนมัติ</p>
+
+        <form id="report-form" onsubmit="submitReport(event)" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">สถานที่เกิดเหตุ *</label>
+            <input id="rep-location" type="text" required placeholder="เช่น ถ.พหลโยธิน หน้าสวนจตุจักร"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">รายละเอียดความเสียหาย *</label>
+            <textarea id="rep-description" rows="3" required placeholder="เช่น หลุมลึกกลางถนน หรือ ผิวถนนแตกร้าว"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">ภาพถ่ายความเสียหาย</label>
+            <input id="rep-image" type="file" accept="image/*" onchange="previewReportImage(event)"
+              class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100" />
+
+            <!-- ปุ่มเลือกรูปตัวอย่างสำหรับทดสอบเร็วๆ -->
+            <div class="flex flex-wrap gap-1.5 mt-2">
+              <span class="text-xs text-slate-400 self-center">รูปตัวอย่าง:</span>
+              <button type="button" onclick="pickSampleBefore('/static/sample_images/pothole_1.jpg', 'หลุมบ่อขนาดใหญ่บนถนน')"
+                class="text-xs px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-md">หลุมบ่อ</button>
+              <button type="button" onclick="pickSampleBefore('/static/sample_images/crack_1.jpg', 'ผิวถนนแตกร้าวเป็นแนวยาว')"
+                class="text-xs px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-md">แตกร้าว</button>
+              <button type="button" onclick="pickSampleBefore('/static/sample_images/depression_1.jpg', 'ถนนทรุดตัวเป็นแอ่งน้ำขัง')"
+                class="text-xs px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-md">ถนนทรุด</button>
+            </div>
+
+            <img id="rep-preview" class="hidden mt-2 w-full h-40 object-cover rounded-xl border border-slate-200" alt="ตัวอย่างรูป" />
+          </div>
+
+          <button type="submit" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl">
+            ส่งแจ้งซ่อมถนน
+          </button>
+        </form>
+      </div>
+
+      <!-- ขวา: รายการที่ฉันแจ้งไว้ -->
+      <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-base font-bold text-slate-900">รายการแจ้งซ่อมของฉัน</h2>
+          <button onclick="loadCitizenReports()" class="text-xs px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg">
+            รีเฟรช
+          </button>
+        </div>
+        <div id="citizen-list" class="space-y-3"></div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 2: เจ้าหน้าที่ (Authority) ==================== -->
+    <div id="view-authority" class="hidden space-y-5">
+      <!-- การ์ดสรุปสถิติ 4 ช่อง -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <div class="text-xs text-slate-500">เคสทั้งหมด</div>
+          <div id="stat-total" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <div class="text-xs text-amber-600">รอตรวจสอบ</div>
+          <div id="stat-pending" class="text-2xl font-bold text-amber-600 mt-1">0</div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <div class="text-xs text-blue-600">กำลังซ่อม / รอตรวจรับ</div>
+          <div id="stat-progress" class="text-2xl font-bold text-blue-600 mt-1">0</div>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200">
+          <div class="text-xs text-emerald-600">เสร็จสิ้นแล้ว</div>
+          <div id="stat-completed" class="text-2xl font-bold text-emerald-600 mt-1">0</div>
+        </div>
+      </div>
+
+      <!-- ตารางจัดการเคส -->
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">รายการแจ้งซ่อมทั้งหมด</h2>
+            <p class="text-xs text-slate-500">มอบหมายงานให้ทีมช่าง และตรวจรับผลงานหลังซ่อมเสร็จ</p>
+          </div>
+          <select id="authority-filter" onchange="loadAuthorityReports()"
+            class="text-xs px-3 py-2 border border-slate-300 rounded-lg bg-slate-50">
+            <option value="">แสดงทุกสถานะ</option>
+            <option value="รอตรวจสอบ">รอตรวจสอบ</option>
+            <option value="กำลังซ่อม">กำลังซ่อม</option>
+            <option value="รอตรวจรับ">รอตรวจรับ</option>
+            <option value="เสร็จสิ้น">เสร็จสิ้น</option>
+            <option value="ปฏิเสธ">ปฏิเสธ</option>
+          </select>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <th class="py-2.5 px-3">เคส</th>
+                <th class="py-2.5 px-3">สถานที่และรายละเอียด</th>
+                <th class="py-2.5 px-3">ประเมินเบื้องต้น</th>
+                <th class="py-2.5 px-3">สถานะ</th>
+                <th class="py-2.5 px-3">ทีมช่าง</th>
+                <th class="py-2.5 px-3">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="authority-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 3: ทีมช่าง (Technician) ==================== -->
+    <div id="view-technician" class="hidden space-y-4">
+      <div class="bg-slate-900 text-white p-5 rounded-2xl flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold">ใบงานซ่อมบำรุงของฉัน</h2>
+          <p class="text-xs text-slate-400">ดูงานที่ได้รับมอบหมาย และส่งภาพถ่ายหลังซ่อมเสร็จให้เจ้าหน้าที่ตรวจรับ</p>
+        </div>
+        <button onclick="loadTechnicianReports()" class="text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700">
+          รีเฟรช
+        </button>
+      </div>
+
+      <div id="technician-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </div>
+
+  </main>
+
+  <!-- ==================== 4. หน้าต่างป๊อปอัป (Modals) ==================== -->
+
+  <!-- Modal A: ดูรายละเอียดเคส + ตรวจรับงาน (สำหรับเจ้าหน้าที่) -->
+  <div id="modal-detail" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 id="detail-title" class="font-bold text-slate-900">รายละเอียดเคส</h3>
+        <button onclick="closeModal('modal-detail')" class="text-slate-400 hover:text-slate-700 text-lg">&times;</button>
+      </div>
+      <div id="detail-body" class="space-y-4 text-sm"></div>
+      <div id="detail-actions" class="flex justify-end gap-2 pt-3 border-t"></div>
+    </div>
+  </div>
+
+  <!-- Modal B: ช่างส่งมอบงานซ่อม -->
+  <div id="modal-submit" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <form onsubmit="confirmSubmitRepair(event)" class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-bold text-slate-900">ส่งมอบผลงานซ่อม</h3>
+        <button type="button" onclick="closeModal('modal-submit')" class="text-slate-400 hover:text-slate-700 text-lg">&times;</button>
+      </div>
+      <input type="hidden" id="submit-report-id" />
+
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">รูปถ่ายหลังซ่อมเสร็จ</label>
+        <input id="submit-image" type="file" accept="image/*" onchange="previewAfterImage(event)"
+          class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700" />
+        <div class="flex gap-1.5 mt-2">
+          <button type="button" onclick="pickSampleAfter('/static/sample_images/pothole_1_repaired.jpg')"
+            class="text-xs px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-md">ตัวอย่าง 1</button>
+          <button type="button" onclick="pickSampleAfter('/static/sample_images/repair_asphalt_hotmix.jpg')"
+            class="text-xs px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-md">ตัวอย่าง 2</button>
+          <button type="button" onclick="pickSampleAfter('/static/sample_images/depression_1_repaired.jpg')"
+            class="text-xs px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded-md">ตัวอย่าง 3</button>
+        </div>
+        <img id="submit-preview" class="hidden mt-2 w-full h-36 object-cover rounded-xl border" alt="หลังซ่อม" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">บันทึกการซ่อมแซม *</label>
+        <textarea id="submit-note" rows="2" required placeholder="เช่น ลงยางมะตอยผสมร้อนและบดอัดเรียบแล้ว"
+          class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"></textarea>
+      </div>
+
+      <div class="flex gap-2">
+        <button type="button" onclick="closeModal('modal-submit')" class="w-1/2 py-2 border border-slate-300 rounded-xl text-xs">ยกเลิก</button>
+        <button type="submit" class="w-1/2 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold">ส่งตรวจรับ</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal C: ประชาชนประเมินความพึงพอใจ -->
+  <div id="modal-feedback" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <form onsubmit="confirmFeedback(event)" class="bg-white rounded-2xl max-w-md w-full p-5 space-y-4">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-bold text-slate-900">ประเมินความพึงพอใจ</h3>
+        <button type="button" onclick="closeModal('modal-feedback')" class="text-slate-400 hover:text-slate-700 text-lg">&times;</button>
+      </div>
+      <input type="hidden" id="fb-report-id" />
+
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">คะแนนความพึงพอใจ (1 - 5 ดาว)</label>
+        <select id="fb-rating" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl">
+          <option value="5">★★★★★ (5 - ดีมาก)</option>
+          <option value="4">★★★★☆ (4 - ดี)</option>
+          <option value="3">★★★☆☆ (3 - ปานกลาง)</option>
+          <option value="2">★★☆☆☆ (2 - พอใช้)</option>
+          <option value="1">★☆☆☆☆ (1 - ต้องปรับปรุง)</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">ความคิดเห็นเพิ่มเติม</label>
+        <textarea id="fb-comment" rows="2" placeholder="เช่น ซ่อมเร็ว ถนนเรียบดีครับ"
+          class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"></textarea>
+      </div>
+
+      <div class="flex gap-2">
+        <button type="button" onclick="closeModal('modal-feedback')" class="w-1/2 py-2 border border-slate-300 rounded-xl text-xs">ยกเลิก</button>
+        <button type="submit" class="w-1/2 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-semibold">ส่งคะแนน</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- โหลดไฟล์ JavaScript ที่แยกไว้ -->
+  <script src="/static/app.js"></script>
+</body>
+</html>
