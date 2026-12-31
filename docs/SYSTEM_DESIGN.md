@@ -1,4 +1,4 @@
-# FixTogether — System Analysis & Design Documentation
+# FixTogether - System Analysis & Design Documentation
 
 Course Specification: **System Analysis and Design (`01418321`)**, Kasetsart University, Sriracha Campus.
 This document summarizes the system architecture, data flow, UML models, relational schema, and COCOMO effort estimation implemented in **FixTogether**.
@@ -58,7 +58,7 @@ flowchart TD
 
 ---
 
-## 3. UML State Diagram — Case Lifecycle
+## 3. UML State Diagram - Case Lifecycle
 
 ```mermaid
 stateDiagram-v2
@@ -89,7 +89,7 @@ stateDiagram-v2
 
 ---
 
-## 4. UML Sequence Diagram — End-to-End Repair Workflow
+## 4. UML Sequence Diagram - End-to-End Repair Workflow
 
 ```mermaid
 sequenceDiagram
@@ -123,7 +123,7 @@ sequenceDiagram
 
 ---
 
-## 5. Relational Database Schema (ER Diagram — 6 Tables)
+## 5. Relational Database Schema (ER Diagram - 6 Tables)
 
 ```mermaid
 erDiagram
