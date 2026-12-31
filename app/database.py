@@ -1,9 +1,32 @@
 import sqlite3
 import os
 import json
+import hashlib
+import hmac
+import secrets
 from datetime import datetime
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "fixtogether.db")
+
+
+def hash_password(password: str) -> str:
+    """Hash a password with PBKDF2-HMAC-SHA256 and a random salt."""
+    salt = secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000)
+    return f"pbkdf2_sha256${salt}${digest.hex()}"
+
+
+def verify_password(plain_password: str, stored_password: str) -> bool:
+    """Verify a password against a PBKDF2 hash (with legacy plaintext fallback for old demo DBs)."""
+    if stored_password.startswith("pbkdf2_sha256$"):
+        try:
+            _, salt, hex_digest = stored_password.split("$", 2)
+            candidate = hashlib.pbkdf2_hmac("sha256", plain_password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
+            return hmac.compare_digest(candidate, hex_digest)
+        except ValueError:
+            return False
+    return hmac.compare_digest(plain_password, stored_password)
+
 
 def get_db_connection():
     conn = sqlite3.connect(DB_PATH)

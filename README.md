@@ -2,7 +2,7 @@
 
 Full-stack road-damage reporting, GIS mapping, and work-order tracking web application built with **Python (FastAPI)**, **SQLite**, **Tailwind CSS**, **Leaflet.js**, **Chart.js**, and **D3.js**.
 
-Developed alongside a System Analysis & Design specification (`01418321`, Kasetsart University, Sriracha Campus) covering DFD Level 0–2, UML diagrams (Use Case, Activity, State, Sequence), and COCOMO estimation.
+Developed alongside a System Analysis & Design specification (`01418321`, Kasetsart University, Sriracha Campus) covering DFD Level 0–1, UML diagrams (State, Sequence), ER schema, and COCOMO estimation — see [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md).
 
 ## Key Features
 
@@ -33,7 +33,13 @@ python run.py
 
 Open `http://localhost:8000` in your browser (interactive API docs at `http://localhost:8000/docs`).
 
-Demo accounts (password: `1234`, or use Quick Login buttons):
+## Running Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+## Demo Accounts (password: `1234`, or use Quick Login buttons)
 - Citizen: `somchai`
 - Authority: `admin_bma`
 - Technician: `mechanic_jack` / `mechanic_sompong`

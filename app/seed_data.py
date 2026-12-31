@@ -1,7 +1,7 @@
 import os
 import json
 from datetime import datetime, timedelta
-from app.database import init_db, get_db_connection
+from app.database import init_db, get_db_connection, hash_password
 
 def seed():
     init_db()
@@ -18,12 +18,13 @@ def seed():
 
     now = datetime.now()
 
-    # 1. Users (Citizen, Authority, Technicians)
+    # 1. Users (Citizen, Authority, Technicians) - demo password: "1234" (hashed with PBKDF2)
+    demo_pw = hash_password("1234")
     users = [
-        ("U001", "1100500123456", "somchai", "1234", "นายสมชาย รักสะอาด", "081-234-5678", "citizen", None, None, now.strftime("%Y-%m-%d %H:%M:%S")),
-        ("U002", "3100100987654", "admin_bma", "1234", "น.ส.วิภาดา โยธาธิการ", "02-224-4681", "authority", "สำนักการโยธาและผังเมือง", None, now.strftime("%Y-%m-%d %H:%M:%S")),
-        ("U003", "3101400554433", "mechanic_jack", "1234", "นายเอกชัย มุ่งมั่น", "089-876-5432", "technician", None, "ทีมช่างซ่อมบำรุง 01 (จตุจักร-พหลโยธิน)", now.strftime("%Y-%m-%d %H:%M:%S")),
-        ("U004", "3101400998877", "mechanic_sompong", "1234", "นายสมพงษ์ ฝีมือดี", "086-555-4321", "technician", None, "ทีมช่างซ่อมบำรุง 02 (สุขุมวิท-พระราม4)", now.strftime("%Y-%m-%d %H:%M:%S"))
+        ("U001", "1100500123456", "somchai", demo_pw, "นายสมชาย รักสะอาด", "081-234-5678", "citizen", None, None, now.strftime("%Y-%m-%d %H:%M:%S")),
+        ("U002", "3100100987654", "admin_bma", demo_pw, "น.ส.วิภาดา โยธาธิการ", "02-224-4681", "authority", "สำนักการโยธาและผังเมือง", None, now.strftime("%Y-%m-%d %H:%M:%S")),
+        ("U003", "3101400554433", "mechanic_jack", demo_pw, "นายเอกชัย มุ่งมั่น", "089-876-5432", "technician", None, "ทีมช่างซ่อมบำรุง 01 (จตุจักร-พหลโยธิน)", now.strftime("%Y-%m-%d %H:%M:%S")),
+        ("U004", "3101400998877", "mechanic_sompong", demo_pw, "นายสมพงษ์ ฝีมือดี", "086-555-4321", "technician", None, "ทีมช่างซ่อมบำรุง 02 (สุขุมวิท-พระราม4)", now.strftime("%Y-%m-%d %H:%M:%S"))
     ]
     cursor.executemany("INSERT INTO users VALUES (?,?,?,?,?,?,?,?,?,?)", users)
 

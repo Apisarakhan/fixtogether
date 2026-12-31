@@ -4,6 +4,7 @@ import uuid
 import json
 import random
 import time
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Optional, List
 import requests
@@ -15,16 +16,47 @@ from fastapi.templating import Jinja2Templates
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from app.database import get_db_connection, init_db
+from app.database import get_db_connection, init_db, hash_password, verify_password
 from app.ai_service import ai_engine
 
 BASE_DIR = os.path.dirname(__file__)
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 TEMPLATES_DIR = os.path.join(BASE_DIR, "templates")
 UPLOADS_DIR = os.path.join(STATIC_DIR, "uploads")
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 os.makedirs(UPLOADS_DIR, exist_ok=True)
 
-app = FastAPI(title="FixTogether - Smart Road Repair System with AI", version="2.0")
+
+def sanitize_user(user_row) -> dict:
+    """Return user data without exposing the password hash."""
+    data = dict(user_row)
+    data.pop("password", None)
+    return data
+
+
+def validate_image_extension(filename: str) -> str:
+    """Validate uploaded image file extension against an allowlist."""
+    ext = os.path.splitext(filename or "")[1].lower()
+    if ext not in ALLOWED_IMAGE_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail="รองรับเฉพาะไฟล์รูปภาพนามสกุล .jpg, .jpeg, .png และ .webp เท่านั้น",
+        )
+    return ext
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    from app.seed_data import seed
+    from app.database import DB_PATH
+    if not os.path.exists(DB_PATH):
+        seed()
+    else:
+        init_db()
+    yield
+
+
+app = FastAPI(title="FixTogether - Smart Road Repair System with AI", version="2.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -36,15 +68,6 @@ app.add_middleware(
 
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 templates = Jinja2Templates(directory=TEMPLATES_DIR)
-
-@app.on_event("startup")
-def on_startup():
-    from app.seed_data import seed
-    db_path = os.path.join(BASE_DIR, "fixtogether.db")
-    if not os.path.exists(db_path):
-        seed()
-    else:
-        init_db()
 
 # ----------------- Models -----------------
 class LoginRequest(BaseModel):
@@ -87,13 +110,16 @@ class FeedbackRequest(BaseModel):
 @app.post("/api/auth/login")
 def login(req: LoginRequest):
     conn = get_db_connection()
-    user = conn.execute("SELECT * FROM users WHERE (username = ? OR citizen_id = ?) AND password = ?", (req.username, req.username, req.password)).fetchone()
+    user = conn.execute(
+        "SELECT * FROM users WHERE username = ? OR citizen_id = ?",
+        (req.username, req.username),
+    ).fetchone()
     conn.close()
-    if not user:
+    if not user or not verify_password(req.password, user["password"]):
         raise HTTPException(status_code=401, detail="ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง")
     return {
         "status": "success",
-        "user": dict(user)
+        "user": sanitize_user(user)
     }
 
 @app.post("/api/auth/register-otp/request")
@@ -174,7 +200,7 @@ def verify_register_otp(req: VerifyOTPRequest):
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     conn.execute(
         "INSERT INTO users VALUES (?,?,?,?,?,?,?,?,?,?)",
-        (user_id, user_data["citizen_id"], user_data["username"], user_data["password"], user_data["full_name"], user_data["phone"], "citizen", None, None, now_str)
+        (user_id, user_data["citizen_id"], user_data["username"], hash_password(user_data["password"]), user_data["full_name"], user_data["phone"], "citizen", None, None, now_str)
     )
     conn.commit()
     user = conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)).fetchone()
@@ -184,7 +210,7 @@ def verify_register_otp(req: VerifyOTPRequest):
     return {
         "status": "success",
         "message": "ยืนยันรหัส OTP และลงทะเบียนสำเร็จ!",
-        "user": dict(user)
+        "user": sanitize_user(user)
     }
 
 @app.post("/api/auth/register")
@@ -200,12 +226,12 @@ def register(req: RegisterRequest):
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     conn.execute(
         "INSERT INTO users VALUES (?,?,?,?,?,?,?,?,?,?)",
-        (user_id, req.citizen_id, req.username, req.password, req.full_name, req.phone, "citizen", None, None, now_str)
+        (user_id, req.citizen_id, req.username, hash_password(req.password), req.full_name, req.phone, "citizen", None, None, now_str)
     )
     conn.commit()
     user = conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,)).fetchone()
     conn.close()
-    return {"status": "success", "user": dict(user)}
+    return {"status": "success", "user": sanitize_user(user)}
 
 # ----------------- Dashboard & Stats -----------------
 @app.get("/api/dashboard/stats")
@@ -323,7 +349,7 @@ async def create_case(
     local_img_path = os.path.join(STATIC_DIR, "sample_images", "pothole_1.jpg")
 
     if image and image.filename:
-        ext = os.path.splitext(image.filename)[1] or ".jpg"
+        ext = validate_image_extension(image.filename)
         unique_name = f"report_{uuid.uuid4().hex[:8]}{ext}"
         save_path = os.path.join(UPLOADS_DIR, unique_name)
         with open(save_path, "wb") as buffer:
@@ -388,6 +414,11 @@ def approve_case(case_id: str, req: ApproveCaseRequest):
     if not tech:
         conn.close()
         raise HTTPException(status_code=404, detail="ไม่พบข้อมูลเจ้าหน้าที่ซ่อมบำรุง")
+
+    existing_wo = conn.execute("SELECT work_order_id FROM work_orders WHERE case_id = ?", (case_id,)).fetchone()
+    if existing_wo:
+        conn.close()
+        raise HTTPException(status_code=400, detail="เคสนี้มีการออกใบงานซ่อมไปแล้ว")
 
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     wo_count = conn.execute("SELECT COUNT(*) FROM work_orders").fetchone()[0]
@@ -458,6 +489,10 @@ def authority_cancel_case(case_id: str):
 @app.post("/api/cases/{case_id}/reject")
 def reject_case(case_id: str, req: RejectCaseRequest):
     conn = get_db_connection()
+    case = conn.execute("SELECT case_id FROM damage_reports WHERE case_id = ?", (case_id,)).fetchone()
+    if not case:
+        conn.close()
+        raise HTTPException(status_code=404, detail="ไม่พบเคส")
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     conn.execute("""
     UPDATE damage_reports 
@@ -529,7 +564,7 @@ async def submit_work_order(
 
     after_image_url = "/static/sample_images/pothole_1_repaired.jpg"
     if image and image.filename:
-        ext = os.path.splitext(image.filename)[1] or ".jpg"
+        ext = validate_image_extension(image.filename)
         fname = f"repaired_{uuid.uuid4().hex[:8]}{ext}"
         fpath = os.path.join(UPLOADS_DIR, fname)
         with open(fpath, "wb") as buf:
@@ -629,6 +664,8 @@ def cancel_case(case_id: str):
 # ----------------- Citizen Feedback -----------------
 @app.post("/api/cases/{case_id}/feedback")
 def submit_feedback(case_id: str, req: FeedbackRequest):
+    if req.rating < 1 or req.rating > 5:
+        raise HTTPException(status_code=400, detail="คะแนนความพึงพอใจต้องอยู่ระหว่าง 1 ถึง 5 ดาว")
     conn = get_db_connection()
     case = conn.execute("SELECT * FROM damage_reports WHERE case_id = ?", (case_id,)).fetchone()
     if not case:
